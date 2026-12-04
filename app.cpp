@@ -11,6 +11,7 @@
 #include <vector>
 #include <string>
 #include <sstream>
+#include <fstream>
 #include <iomanip>
 #include <algorithm>
 #include <map>
@@ -36,6 +37,63 @@ using namespace std;
 #define ID_DET_BTN_NEXT     201
 #define ID_DET_BTN_RESET    202
 #define ID_DET_LISTVIEW     203
+
+// input.txt dosyasının 2. satırından referans dizisini okuma fonksiyonu
+wstring LoadRefsFromInputFile() {
+    wchar_t exePath[MAX_PATH] = { 0 };
+    GetModuleFileNameW(NULL, exePath, MAX_PATH);
+    wstring dirPath(exePath);
+    size_t lastSlash = dirPath.find_last_of(L"\\/");
+    if (lastSlash != wstring::npos) {
+        dirPath = dirPath.substr(0, lastSlash + 1);
+    } else {
+        dirPath = L"";
+    }
+
+    wstring filePath = dirPath + L"input.txt";
+    ifstream file(filePath.c_str());
+    if (!file.is_open()) {
+        file.open("input.txt");
+    }
+
+    if (file.is_open()) {
+        string firstLine, secondLine;
+        // 1. satırı oku ve atla
+        if (getline(file, firstLine) && getline(file, secondLine)) {
+            file.close();
+
+            for (char& c : secondLine) {
+                if (c == ',' || c == '\r' || c == '\t') {
+                    c = ' ';
+                }
+            }
+
+            stringstream ss(secondLine);
+            string token;
+            wstring formatted;
+            while (ss >> token) {
+                try {
+                    size_t pos = 0;
+                    int val = stoi(token, &pos);
+                    if (pos == token.length()) {
+                        if (!formatted.empty()) formatted += L", ";
+                        formatted += to_wstring(val);
+                    }
+                } catch (...) {
+                    // Sayı olmayan karakterleri atla
+                }
+            }
+
+            if (!formatted.empty()) {
+                return formatted;
+            }
+        }
+        file.close();
+    }
+
+    // input.txt bulunamazsa veya 2. satır boşsa varsayılan dizi döner
+    return L"7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2";
+}
 
 // Renk Paleti Yapısı
 struct PageStyle {
@@ -96,7 +154,7 @@ struct SimulationData {
     int num_frames = 3;
 };
 
-// Simülasyon Mantığı (Birebir Python Karşılığı)
+// Simülasyon Mantığı
 SimulationData RunSimulationLogic(const vector<int>& refs, int num_frames) {
     SimulationData data;
     data.total = (int)refs.size();
@@ -724,7 +782,8 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) 
             25, 34, 100, 20, hwnd, NULL, NULL, NULL);
         SendMessage(hLblRef, WM_SETFONT, (WPARAM)g_hFontNormal, TRUE);
 
-        g_hEditRefs = CreateWindow(L"EDIT", L"7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2",
+        wstring initialRefs = LoadRefsFromInputFile();
+        g_hEditRefs = CreateWindow(L"EDIT", initialRefs.c_str(),
             WS_VISIBLE | WS_CHILD | WS_BORDER | ES_AUTOHSCROLL,
             130, 31, 320, 24, hwnd, (HMENU)ID_EDIT_REFS, NULL, NULL);
         SendMessage(g_hEditRefs, WM_SETFONT, (WPARAM)g_hFontNormal, TRUE);
